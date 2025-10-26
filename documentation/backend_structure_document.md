@@ -1,179 +1,215 @@
 # Backend Structure Document
 
-This document outlines the backend architecture, hosting, and infrastructure for the **codeguide-starter** project. It uses plain language so anyone can understand how the backend is set up and how it supports the application.
-
 ## 1. Backend Architecture
 
-- **Framework and Design Pattern**
-  - We use **Next.js API Routes** to handle all server-side logic. These routes live alongside the frontend code in the same repository, making development and deployment simpler.
-  - The backend follows a **layered pattern**:
-    1. **API Layer**: Receives requests (login, registration, data fetch).  
-    2. **Service Layer**: Contains the core business logic (user validation, password hashing).  
-    3. **Data Access Layer**: Talks to the database via a simple ORM (e.g., Prisma or TypeORM).
+Our backend is built on a modern, full-stack JavaScript/TypeScript framework. Here’s how it’s structured and why:
 
-- **Scalability**
-  - Stateless API routes can scale horizontally—new instances can spin up on demand.  
-  - We can add caching or a message queue (e.g., Redis or RabbitMQ) without changing the core code.
+- **Next.js App Router & API Routes**
+  - Server components for pre-rendering pages with data (fast initial loads).
+  - API routes act as serverless functions where all our business logic lives (LLM calls, data fetching, processing).
+- **TypeScript Everywhere**
+  - Ensures type safety in frontend components, API routes, and database queries.
+  - Reduces runtime errors when dealing with unpredictable AI and external API responses.
+- **Service-Layer Pattern**
+  - API routes delegate work to simple service modules in `/lib` (e.g., LLM client, data fetchers).
+  - Clear separation of concerns: routing vs. business logic vs. data access.
+- **Drizzle ORM with PostgreSQL**
+  - Type-safe, previewable database schemas.
+  - Easy migrations and query building in TypeScript.
+- **Containerized with Docker & Docker Compose**
+  - Consistent environments for local development and production.
+  - Easily add new services (e.g., Python microservices for specialized AI tasks).
 
-- **Maintainability**
-  - Code for each feature is grouped by route (authentication, dashboard).  
-  - A service layer separates complex logic from request handling.
-
-- **Performance**
-  - Lightweight Node.js handlers keep response times low.  
-  - Future use of database connection pooling and Redis for caching repeated queries.
+This architecture supports:
+- **Scalability:** Serverless API routes and containerized microservices can be scaled independently.
+- **Maintainability:** Clear folder structure (`/app`, `/api`, `/lib`, `/db`, `/components`) and TypeScript contracts keep code organized.
+- **Performance:** Server rendering offloads work to the server, while edge CDNs (via hosting) cache static assets and pages.
 
 ## 2. Database Management
 
-- **Database Choice**
-  - We recommend **PostgreSQL** for structured data and reliable transactions.  
-  - In-memory caching can be added later with **Redis** for session tokens or frequently read data.
-
-- **Data Storage and Access**
-  - Use an ORM like **Prisma** or **TypeORM** to map JavaScript/TypeScript objects to database tables.
-  - Connection pooling ensures efficient use of database connections under load.
-  - Migrations track schema changes over time, keeping development, staging, and production in sync.
-
-- **Data Practices**
-  - Passwords are never stored in plain text—they are salted and hashed with **bcrypt** before saving.
-  - All outgoing data is typed and validated to prevent malformed records.
+- **Database Technology**
+  - Relational SQL database: **PostgreSQL**.
+- **Why PostgreSQL?**
+  - Robust JSONB support for storing AI outputs and third-party data.
+  - Mature indexing and transaction support for complex queries.
+- **ORM**
+  - **Drizzle ORM** provides type inference for schema definitions and queries.
+- **Data Handling Practices**
+  - **Environment Variables** for database connection strings.
+  - **Migrations** tracked in code for schema changes.
+  - **Connection Pooling** via Next.js runtime (or Docker service) to efficiently manage DB connections.
+  - **JSONB Columns** to store variable LLM responses or market data points.
 
 ## 3. Database Schema
 
-### Human-Readable Format
+### Human-Readable Overview
 
-- **Users**
-  - **id**: Unique identifier  
-  - **email**: User’s email address (unique)  
-  - **password_hash**: Securely hashed password  
-  - **created_at**: Account creation timestamp
+- **Users**: Stores account info, credentials, timestamps.
+- **Projects**: Each belongs to a user; groups ideas and data.
+- **LLMRequests**: Logs prompts and AI responses.
+- **Ideas**: AI-generated idea entries linked to a project and LLM request.
+- **MarketDataPoints**: Raw or aggregated data from Google Trends and other sources.
+- **IndustryReports**: User-uploaded or fetched reports with summaries.
 
-- **Sessions**
-  - **id**: Unique session record  
-  - **user_id**: Links to a user  
-  - **token**: Random string for authentication  
-  - **expires_at**: When the token stops working  
-  - **created_at**: When the session was created
+### PostgreSQL Schema (SQL)
 
-- **DashboardItems** *(optional for dynamic data)*
-  - **id**: Unique record  
-  - **title**: Item title  
-  - **content**: Item details  
-  - **created_at**: When the item was added
-
-### SQL Schema (PostgreSQL)
 ```sql
 -- Users table
 CREATE TABLE users (
   id SERIAL PRIMARY KEY,
-  email VARCHAR(255) UNIQUE NOT NULL,
-  password_hash VARCHAR(255) NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT now()
+  email TEXT UNIQUE NOT NULL,
+  hashed_password TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Sessions table
-CREATE TABLE sessions (
+-- Projects table
+CREATE TABLE projects (
   id SERIAL PRIMARY KEY,
-  user_id INT REFERENCES users(id) ON DELETE CASCADE,
-  token VARCHAR(255) UNIQUE NOT NULL,
-  expires_at TIMESTAMPTZ NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT now()
+  user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  description TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Dashboard items table
-CREATE TABLE dashboard_items (
+-- LLM requests and responses
+CREATE TABLE llm_requests (
   id SERIAL PRIMARY KEY,
-  title TEXT NOT NULL,
-  content TEXT,
-  created_at TIMESTAMPTZ DEFAULT now()
+  project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+  prompt TEXT NOT NULL,
+  response JSONB NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
 );
-```  
+
+-- AI-generated ideas
+CREATE TABLE ideas (
+  id SERIAL PRIMARY KEY,
+  project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
+  llm_request_id INTEGER REFERENCES llm_requests(id) ON DELETE SET NULL,
+  content TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Market data points
+CREATE TABLE market_data_points (
+  id SERIAL PRIMARY KEY,
+  project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
+  source TEXT NOT NULL,
+  data JSONB NOT NULL,
+  fetched_at TIMESTAMPTZ NOT NULL
+);
+
+-- Industry reports
+CREATE TABLE industry_reports (
+  id SERIAL PRIMARY KEY,
+  project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
+  report_url TEXT,
+  summary TEXT,
+  uploaded_at TIMESTAMPTZ DEFAULT NOW()
+);
+```
 
 ## 4. API Design and Endpoints
 
-- **Approach**: We follow a **RESTful** style, grouping related endpoints under `/api` directories.
+We follow a **RESTful** design using Next.js API routes under `/app/api/`. Key endpoints:
 
-- **Key Endpoints**
-  - `POST /api/auth/register`  
-    • Accepts `{ email, password }`  
-    • Creates a new user and issues a session token  
-  - `POST /api/auth/login`  
-    • Accepts `{ email, password }`  
-    • Verifies credentials and returns a session token  
-  - `POST /api/auth/logout`  
-    • Invalidates the session token on the server  
-  - `GET /api/dashboard/data`  
-    • Requires a valid session  
-    • Returns user-specific data or dashboard items  
+- **/api/auth/**
+  - Sign-up, sign-in, token refresh (handled by Better Auth).
+- **/api/projects/**
+  - GET: List user projects.
+  - POST: Create a new project.
+- **/api/ideate/**
+  - POST: Accepts a query, calls the LLM, returns generated ideas.
+  - Internally stores prompt, response in `llm_requests`, and ideas in `ideas` table.
+- **/api/trends/**
+  - GET: Fetches Google Trends data for a given query.
+  - Caches recent results to reduce external API calls.
+- **/api/market-data/**
+  - POST: Store custom market data points.
+- **/api/reports/**
+  - POST: Upload or fetch an industry report, process it via LLM, store summary.
 
-- **Communication**
-  - Frontend sends JSON requests; backend replies with JSON and appropriate HTTP status codes.  
-  - Protected routes check for a valid session token (in cookies or Authorization header).
+Each route:
+- Validates user session.
+- Calls service functions in `/lib` (e.g., `openai.ts`, `trends.ts`).
+- Handles errors and returns JSON responses with clear status codes.
 
 ## 5. Hosting Solutions
 
-- **Cloud Provider**:  
-  - **Vercel** (recommended) offers seamless Next.js deployments, auto-scaling, and built-in CDN.  
-  - Alternatively, **Netlify** or any Node.js-capable host will work.
+We recommend a cloud provider that supports Next.js serverless functions and container deployments:
 
-- **Benefits**
-  - **Reliability**: Global servers and failover across regions.  
-  - **Scalability**: Auto-scale serverless functions based on traffic.  
-  - **Cost-Effectiveness**: Pay-per-use model means low cost for small projects.
+- **Vercel** (ideal for Next.js App Router)
+  - Built-in CDN for static assets and ISR (Incremental Static Regeneration).
+  - Automatic scaling of serverless functions.
+  - Simple environment variable management.
+- **Docker on AWS / GCP / Azure**
+  - Docker Compose for multi-service stacks (app + PostgreSQL + optional Python service).
+  - Use AWS Fargate/ECS, Google Cloud Run, or Azure Container Instances.
+  - Managed PostgreSQL (RDS, Cloud SQL) for reliability and automated backups.
+
+Benefits:
+- **Reliability:** Managed services with SLAs.
+- **Scalability:** Automatic scaling of API routes or containers.
+- **Cost-Effectiveness:** Pay-as-you-go serverless or containerized billing.
 
 ## 6. Infrastructure Components
 
-- **Load Balancer**
-  - Provided by the hosting platform—distributes API requests across function instances.
-
-- **CDN (Content Delivery Network)**
-  - Vercel’s global edge network caches static assets (CSS, JS, images) for faster page loads.
-
+- **Load Balancer / Edge Gateway**
+  - Vercel’s edge network or cloud provider’s load balancer to route traffic.
 - **Caching**
-  - **Redis** (optional) for session storage or caching dashboard queries to reduce database load.
-
-- **Object Storage**
-  - For file uploads or backups, integrate with AWS S3 or similar services.
-
-- **Message Queue**
-  - In future, use **RabbitMQ** or **Kafka** for background tasks (e.g., email notifications).
+  - In-memory caching with **Vercel Edge Cache** or **Redis**.
+  - Cache third-party API results (e.g., Google Trends) to reduce latency and costs.
+- **Job Queue / Background Processing**
+  - **Inngest** or **Vercel KV** for handling long-running LLM or scraping tasks.
+  - Frontend polls or subscribes via WebSockets for progress updates.
+- **Content Delivery Network (CDN)**
+  - Global CDN for static assets (JavaScript, CSS, images) to improve load times.
+- **Logging & Tracing**
+  - Centralized logs (e.g., Vercel Analytics, AWS CloudWatch).
+  - Distributed tracing support for debugging API flows.
 
 ## 7. Security Measures
 
 - **Authentication & Authorization**
-  - Passwords hashed with **bcrypt** and salted.  
-  - Session tokens stored in secure, HttpOnly cookies or Authorization headers.  
-  - Protected endpoints verify tokens before proceeding.
-
-- **Data Encryption**
-  - **HTTPS/TLS** encrypts data in transit.  
-  - Database connections use SSL to encrypt data between the app and the database.
-
-- **Input Validation**
-  - Every incoming request is validated (e.g., valid email format, password length) to prevent SQL injection or other attacks.
-
-- **Web Security Best Practices**
-  - Enable **CORS** policies to limit allowed origins.  
-  - Use **CSRF tokens** or same-site cookies to prevent cross-site requests.  
-  - Set secure headers with **Helmet** or a similar middleware.
+  - **Better Auth** integration for secure sign-up/sign-in, JWT or session cookies.
+  - Role checks on API routes to ensure users access only their data.
+- **Encryption**
+  - TLS for all inbound/outbound traffic.
+  - AES-256 encryption at rest for database and storage.
+- **Environment Variables**
+  - Secure storage of API keys (LLM providers, Google Trends) in the hosting platform.
+- **Input Validation & Sanitization**
+  - Validate all API inputs with Zod or a similar schema library.
+  - Prevent prompt injection by sanitizing user inputs before including them in LLM prompts.
+- **Rate Limiting & Throttling**
+  - Protect API endpoints from abuse (e.g., 5 requests/minute per user on `/api/ideate`).
+- **Regular Audits & Pen Tests**
+  - Follow OWASP Top 10 guidelines.
+  - Periodic security reviews of dependencies and code.
 
 ## 8. Monitoring and Maintenance
 
 - **Performance Monitoring**
-  - Integrate **Sentry** or **LogRocket** for real-time crash reporting and performance tracing.  
-  - Use Vercel’s built-in analytics to track request latencies and error rates.
-
-- **Logging**
-  - Structured logs (JSON) for all API requests and errors, shipped to a log management service like **Datadog** or **Logflare**.
-
-- **Health Checks**
-  - Define a `/health` endpoint that returns a 200 status if the service is up and the database is reachable.
-
+  - Vercel Analytics or third-party APM (Datadog, New Relic) to track response times and error rates.
+- **Error Tracking**
+  - Sentry or LogRocket for capturing exceptions in API routes and client code.
+- **Uptime Monitoring**
+  - Pingdom or UptimeRobot to alert on downtime.
+- **Database Health**
+  - Automated backups, vacuuming, and alerting on slow queries via RDS/Cloud SQL dashboards.
 - **Maintenance Strategies**
-  - Automated migrations run on deploy to keep the database schema up to date.  
-  - Scheduled dependency audits and security scans (e.g., `npm audit`).
-  - Regular backups of the database (daily or weekly depending on usage).
+  - Scheduled maintenance windows for major upgrades.
+  - Blue-green deployments or canary releases to minimize downtime.
+  - Regular dependency updates and security patching with automated pipelines.
 
 ## 9. Conclusion and Overall Backend Summary
 
-The backend for **codeguide-starter** is built on Next.js API Routes and Node.js, paired with PostgreSQL for data and optional Redis for caching. It follows a clear layered architecture that keeps code easy to maintain and extend. With RESTful endpoints for authentication and data, secure practices like password hashing and HTTPS, and hosting on Vercel for scalability and global performance, this setup meets the project’s goals for a fast, secure, and developer-friendly foundation. Future enhancements—such as background job queues, advanced monitoring, or richer data models—can be added without disrupting the core structure.
+The IdeaLens backend is a flexible, scalable foundation designed to handle AI-driven workflows and structured data. Key strengths:
+
+- **Modern Stack:** Next.js API routes, TypeScript, Drizzle ORM, PostgreSQL.
+- **AI-First Architecture:** Dedicated endpoints and service layers for LLM integration and data fetching.
+- **Scalable Infrastructure:** Serverless functions, Docker containers, managed cloud databases.
+- **Robust Security & Monitoring:** Best practices for authentication, encryption, error tracking, and performance monitoring.
+
+This setup ensures you can rapidly build and iterate on your “Cognitive Layer” without worrying about foundational infrastructure. Whether you deploy to Vercel for simplicity or containerize on AWS/GCP/Azure, you’ll have a reliable, maintainable backend ready for the unique needs of IdeaLens.

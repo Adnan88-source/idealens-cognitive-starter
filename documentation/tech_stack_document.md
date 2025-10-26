@@ -1,90 +1,151 @@
-# Tech Stack Document
+# Tech Stack Document for IdeaLens
 
-This document explains the key technologies chosen for the **codeguide-starter** project. It’s written in everyday language so anyone—technical or not—can understand why each tool was picked and how it supports the application.
+This document explains the technology choices behind the IdeaLens project in everyday language. Each section describes what we’ve chosen, why we chose it, and how it helps you build a great product without getting lost in technical detail.
 
 ## 1. Frontend Technologies
-The frontend is everything the user sees and interacts with. For this project, we’ve used:
+
+These tools power the user interface—the part your users interact with directly.
 
 - **Next.js (App Router)**
-  - A React framework that makes page routing, server-side rendering, and API routes very simple.
-  - Enhances user experience by pre-rendering pages on the server or at build time, leading to faster initial load.
-- **React 18**
-  - The underlying library for building user interfaces with reusable components.
-  - Provides a smooth, interactive experience thanks to its virtual DOM and modern hooks.
-- **TypeScript**
-  - A superset of JavaScript that adds types (labels for data).
-  - Helps catch errors early during development and makes the code easier to maintain.
-- **CSS (globals.css & theme.css)**
-  - **globals.css** applies base styles (fonts, colors, resets) across the entire app.
-  - **dashboard/theme.css** defines the look and feel specific to the dashboard area.
-  - This separation keeps styles organized and avoids accidental style conflicts.
+  - Why: Gives us fast, server-rendered pages for a snappy first load. We can fetch data on the server before sending the page to the browser.
+  - Benefit: Users see content immediately, even before all JavaScript loads.
 
-By combining these tools, we have a clear structure (Next.js folders for pages and layouts), safer code (TypeScript), and flexible styling with vanilla CSS.
+- **React**
+  - Why: A popular library for building dynamic interfaces with reusable components.
+  - Benefit: Makes it easy to break the UI into small, testable pieces (e.g., idea cards, charts).
+
+- **TypeScript**
+  - Why: Adds type checks to JavaScript, catching mistakes early.
+  - Benefit: More reliable code when handling complex data from AI models and external APIs.
+
+- **Tailwind CSS**
+  - Why: Utility-first styling lets us build custom designs quickly without writing a lot of CSS from scratch.
+  - Benefit: Consistent look and feel, and rapid prototyping of new layouts.
+
+- **shadcn/ui**
+  - Why: A ready-made library of styled components (cards, tables, buttons).
+  - Benefit: Speeds up UI development and ensures visual consistency.
+
+- **Charting Library (Recharts)**
+  - Why: Enables us to turn market data into interactive graphs and charts.
+  - Benefit: Users can easily explore trends and insights at a glance.
+
+- **State Management (React Query or SWR)**
+  - Why: Simplifies fetching and caching data from our backend endpoints.
+  - Benefit: Less boilerplate, automatic updates when data changes.
+
+- **File Upload Components**
+  - Why: Allows users to upload documents or images for multimodal AI analysis.
+  - Benefit: Supports vision-enabled AI features like chart or report summarization.
 
 ## 2. Backend Technologies
-The backend handles data, user accounts, and the logic behind the scenes. Our choices here are:
+
+These tools run behind the scenes to process data, talk to external services, and store information.
 
 - **Next.js API Routes**
-  - Allows us to write server-side code (`route.ts` files) alongside our frontend in the same project.
-  - Runs on Node.js, so we can handle requests like sign-up, sign-in, and data fetching in one place.
-- **Node.js Runtime**
-  - The JavaScript environment on the server that executes our API routes.
-- **bcrypt** (npm package)
-  - A library for hashing passwords securely before storing them.
-  - Ensures that even if someone got access to our data, raw passwords aren’t visible.
-- **(Optional) NextAuth.js or JWT**
-  - While this starter kit shows a custom authentication flow, it can easily integrate services like NextAuth.js for email-based login or JWT (JSON Web Tokens) for stateless sessions.
+  - Why: Gives us serverless functions right alongside our pages.
+  - Benefit: Easy to call AI models, fetch external data, and return results to the frontend.
 
-These components work together to receive user credentials, verify or store them securely, manage sessions or tokens, and deliver protected data back to the frontend.
+- **LLM SDKs (OpenAI, Anthropic, Google)**
+  - Why: Official libraries for talking to large language models.
+  - Benefit: Secure, supported way to send prompts and receive AI-generated content.
+
+- **PostgreSQL**
+  - Why: A proven, relational database for structured data.
+  - Benefit: Reliable storage for users, projects, ideas, trend data, and AI outputs.
+
+- **Drizzle ORM**
+  - Why: A type-safe layer that sits between our code and the database.
+  - Benefit: Makes database queries easier to write and less error-prone.
+
+- **Drizzle Schema Files**
+  - Why: Define database tables for authentication, ideas, market data, and projects.
+  - Benefit: Clear data models and straightforward migrations.
+
+- **Web Scraping (Cheerio, Puppeteer)**
+  - Why: Allows us to extract data from websites when APIs don’t exist.
+  - Benefit: Flexible way to gather market research or industry reports.
+
+- **Job Queue (Inngest or Vercel KV)**
+  - Why: Handles slow AI calls in the background to avoid timeouts.
+  - Benefit: Better user experience—long tasks don’t block the interface.
 
 ## 3. Infrastructure and Deployment
-Infrastructure covers where and how we host the app, as well as how changes get delivered:
 
-- **Git & GitHub**
-  - Version control system (Git) and remote hosting (GitHub) keep track of all code changes and allow team collaboration.
-- **Vercel (or Netlify)**
-  - A popular hosting service optimized for Next.js, with one-click deployments and global content delivery.
-  - Automatically rebuilds and deploys the site whenever code is pushed to the main branch.
-- **GitHub Actions (CI/CD)**
-  - Automates tasks like linting (ESLint), formatting (Prettier), and running any tests you add.
-  - Ensures that only clean, tested code goes live.
+These choices make sure the application runs reliably, scales with demand, and is easy to update.
 
-Together, these tools provide a reliable, scalable setup where every code change is tested and deployed quickly, with minimal manual work.
+- **Docker & Docker Compose**
+  - Why: Containerize the app, database, and any microservices.
+  - Benefit: Developers work in identical environments; deployment is predictable.
+
+- **Version Control (Git & GitHub)**
+  - Why: Tracks code changes and supports collaboration.
+  - Benefit: Easy rollback, code reviews, and team coordination.
+
+- **CI/CD (GitHub Actions)**
+  - Why: Automates testing and deployment whenever code is merged.
+  - Benefit: Quick feedback on errors and fast, dependable releases.
+
+- **Hosting (Vercel or Cloud Provider)**
+  - Why: Optimized for Next.js, with built-in support for serverless functions.
+  - Benefit: Automatic scaling, global edge network for fast page loads.
+
+- **Environment Variable Management**
+  - Why: Securely store API keys and secrets in a `.env` file (with example file in repo).
+  - Benefit: Keeps sensitive information out of source control.
 
 ## 4. Third-Party Integrations
-While this starter kit is minimal by design, it already includes or can easily add:
 
-- **bcrypt**
-  - For secure password hashing (included as an npm dependency).
-- **NextAuth.js** (optional)
-  - A full-featured authentication library supporting email/password, OAuth, and more.
-- **Sentry or LogRocket** (optional)
-  - For real-time error tracking and performance monitoring in production.
+Services and APIs that extend functionality without reinventing the wheel.
 
-These integrations help extend the app’s capabilities without building every feature from scratch.
+- **Better Auth**
+  - Why: Provides secure sign-up, sign-in, and session management.
+  - Benefit: Saves implementation time and follows best-practice security patterns.
+
+- **Google Trends API**
+  - Why: Fetches real-time search trend data.
+  - Benefit: Helps founders visualize market interest and validate ideas.
+
+- **LLM Providers (OpenAI, Anthropic, Google)**
+  - Why: Supplies the core AI engine for idea generation and analysis.
+  - Benefit: Access to cutting-edge language models for cognitive features.
+
+- **Analytics (optional)**
+  - Why: Tools like Google Analytics or Plausible to track usage patterns.
+  - Benefit: Insights into user behavior to inform future improvements.
 
 ## 5. Security and Performance Considerations
-We’ve baked in several measures to keep users safe and the app running smoothly:
 
-Security:
-- Passwords are never stored in plain text—bcrypt hashes them with a random salt.
-- API routes can implement CSRF protection and input validation to block malicious requests.
-- Session tokens or cookies are marked secure and HttpOnly to prevent theft via JavaScript.
+Actions we’ve taken to protect data and keep the app running smoothly.
 
-Performance:
-- Server-side rendering (SSR) and static site generation (SSG) in Next.js deliver pages faster.
-- Code splitting and lazy-loaded components ensure users only download what they need.
-- Global CSS and theme files are small and cached by the browser for quick repeat visits.
+- **Authentication & Authorization**
+  - Better Auth handles secure user sessions and token management.
 
-These strategies work together to give users a fast, secure experience every time.
+- **Data Protection**
+  - Environment variables for all API keys.
+  - HTTPS enforced by hosting platform.
+
+- **Prompt Injection Mitigation**
+  - Sanitize and validate user inputs before sending to the AI models.
+
+- **Performance Optimizations**
+  - Server-Side Rendering (SSR) and Server Components for fast initial loads.
+  - Background job queue for long-running AI tasks.
+  - Caching of frequent API responses (e.g., Google Trends data).
+
+- **Code Quality**
+  - TypeScript for type safety.
+  - ESLint and Prettier for consistent formatting.
+  - Unit and integration tests to catch regressions early.
 
 ## 6. Conclusion and Overall Tech Stack Summary
-In building **codeguide-starter**, we chose technologies that:
 
-- Align with modern web standards (Next.js, React, TypeScript).
-- Provide a clear, file-based project structure for rapid onboarding.
-- Offer built-in support for server-side rendering, API routes, and static assets.
-- Emphasize security through password hashing, session management, and safe defaults.
-- Enable easy scaling and future enhancements via modular code and optional integrations.
+We chose this stack to give IdeaLens:
 
-This stack strikes a balance between simplicity for newcomers and flexibility for experienced teams. It accelerates development of a secure authentication flow and a polished dashboard, while leaving room to plug in databases, test suites, and advanced features as the project grows.
+- **Speed**: Fast page loads with SSR and server-rendered components.
+- **Reliability**: Proven tools (PostgreSQL, Docker, GitHub Actions) ensure stability.
+- **Scalability**: Serverless functions, containerization, and auto-scaling hosting.
+- **Developer Productivity**: TypeScript, pre-built UI components, and integrated CI/CD.
+- **Security**: Best practices around authentication, secret management, and input validation.
+
+Unique to IdeaLens is the **Cognitive Layer**, powered by serverless API routes and background job queues that orchestrate calls to AI models and data sources. This combination of modern web technologies and AI integrations makes IdeaLens a robust platform for founders and product managers to map, validate, and refine startup ideas with confidence.
